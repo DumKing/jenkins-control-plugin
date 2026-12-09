@@ -58,6 +58,23 @@ public class ServerConfigurableTest {
     }
 
     @Test
+    public void jenkinsUrlIsNotValidatedIfEmpty() {
+        assertThat(ServerConfigurable.isJenkinsUrlToValidate("https://jks.365001.xyz", "")).isFalse();
+        assertThat(ServerConfigurable.isJenkinsUrlToValidate("https://jks.365001.xyz", null)).isFalse();
+    }
+
+    @Test
+    public void jenkinsUrlIsNotValidatedIfSameAsServerUrl() {
+        assertThat(ServerConfigurable.isJenkinsUrlToValidate("https://jks.365001.xyz", "https://jks.365001.xyz/")).isFalse();
+        assertThat(ServerConfigurable.isJenkinsUrlToValidate("https://jks.365001.xyz/", "https://JKS.365001.xyz")).isFalse();
+    }
+
+    @Test
+    public void jenkinsUrlIsValidatedIfDifferentFromServerUrl() {
+        assertThat(ServerConfigurable.isJenkinsUrlToValidate("https://jks.365001.xyz", "https://abl-jks.aboluo.tech/")).isTrue();
+    }
+
+    @Test
     public void getPreferredFocusedComponentWithoutServerComponent() {
         serverConfigurable.setServerComponent(null);
         final var preferred = serverConfigurable.getPreferredFocusedComponent();

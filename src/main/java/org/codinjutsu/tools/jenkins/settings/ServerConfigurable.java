@@ -3,6 +3,7 @@ package org.codinjutsu.tools.jenkins.settings;
 import com.intellij.openapi.options.SearchableConfigurable;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.text.StringUtil;
+import com.intellij.util.UriUtil;
 import org.codinjutsu.tools.jenkins.JenkinsAppSettings;
 import org.codinjutsu.tools.jenkins.JenkinsSettings;
 import org.codinjutsu.tools.jenkins.JenkinsWindowManager;
@@ -75,7 +76,24 @@ public class ServerConfigurable implements SearchableConfigurable {
         if (StringUtil.isEmpty(jenkinsUrlFromServer)) {
             throw new ConfigurationException("Cannot find 'Jenkins URL'. Please check your Jenkins Location");
         }
+        if (!isJenkinsUrlToValidate(serverUrl, serverSetting.getJenkinsUrl())) {
+            // no separate 'Jenkins URL' configured: URLs reported by Jenkins (e.g. internal URL behind a reverse proxy)
+            // are mapped to the server address automatically
+            return ConfigurationValidator.ValidationResult.builder().build();
+        }
         return ConfigurationValidator.getInstance(project).validate(configuredJenkinsUrl, jenkinsUrlFromServer);
+    }
+
+    /**
+     * 'Jenkins URL' only needs to match the URL reported by Jenkins if it is configured explicitly and differs
+     * from the server address. Otherwise, the URL reported by Jenkins is mapped to the server address.
+     */
+    @VisibleForTesting
+    static boolean isJenkinsUrlToValidate(@NotNull String serverUrl, @Nullable String jenkinsUrl) {
+        if (StringUtil.isEmpty(jenkinsUrl)) {
+            return false;
+        }
+        return !StringUtil.equalsIgnoreCase(UriUtil.trimTrailingSlashes(serverUrl), UriUtil.trimTrailingSlashes(jenkinsUrl));
     }
 
     @Override

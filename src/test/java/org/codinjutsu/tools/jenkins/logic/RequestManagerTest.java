@@ -97,6 +97,15 @@ public class RequestManagerTest {
     private AutoCloseable mocks;
 
     @Test
+    public void mapUrlReportedByJenkinsBehindReverseProxy() throws Exception {
+        requestManager.setUrlMapper(new JenkinsUrlMapper("https://jks.365001.xyz", "https://abl-jks.aboluo.tech/"));
+        Assertions.assertThat(requestManager.mapUrl(new URL("https://abl-jks.aboluo.tech/job/java-test/3/api/json")))
+                .hasToString("https://jks.365001.xyz/job/java-test/3/api/json");
+        final URL alreadyMapped = new URL("https://jks.365001.xyz/job/java-test/");
+        Assertions.assertThat(requestManager.mapUrl(alreadyMapped)).isSameAs(alreadyMapped);
+    }
+
+    @Test
     public void loadJenkinsWorkspaceWithMismatchServerPortInTheResponse() throws Exception {
         setServerUrl("http://myjenkins:8080");
         URL urlFromConf = new URL("http://myjenkins:8080");

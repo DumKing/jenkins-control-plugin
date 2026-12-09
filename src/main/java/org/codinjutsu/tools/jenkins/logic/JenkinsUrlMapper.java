@@ -25,6 +25,17 @@ public class JenkinsUrlMapper implements UnaryOperator<String> {
         if (urlFromServer == null) {
             return null;
         }
-        return urlFromServer.replace(jenkinsUrl, serverUrl);
+        if (!urlFromServer.regionMatches(true, 0, jenkinsUrl, 0, jenkinsUrl.length())) {
+            return urlFromServer;
+        }
+        // only replace a complete prefix: 'https://host' must not match 'https://host.other/'
+        final int prefixEnd = jenkinsUrl.length();
+        if (urlFromServer.length() > prefixEnd) {
+            final char next = urlFromServer.charAt(prefixEnd);
+            if (next != '/' && next != '?' && next != '#') {
+                return urlFromServer;
+            }
+        }
+        return serverUrl + urlFromServer.substring(prefixEnd);
     }
 }

@@ -32,6 +32,26 @@ class JenkinsUrlMapperTest {
     }
 
     @Test
+    void mapOnlyCompletePrefix() {
+        final var mapper = new JenkinsUrlMapper("https://jks.365001.xyz", "https://abl-jks.aboluo.tech/");
+        assertThat(mapper.apply("https://abl-jks.aboluo.tech/job/java-test/"))
+                .isEqualTo("https://jks.365001.xyz/job/java-test/");
+        assertThat(mapper.apply("https://abl-jks.aboluo.tech")).isEqualTo("https://jks.365001.xyz");
+        assertThat(mapper.apply("https://abl-jks.aboluo.tech.other/job/a/"))
+                .isEqualTo("https://abl-jks.aboluo.tech.other/job/a/");
+        assertThat(mapper.apply("https://other/?u=https://abl-jks.aboluo.tech/"))
+                .isEqualTo("https://other/?u=https://abl-jks.aboluo.tech/");
+    }
+
+    @Test
+    void mapIsIdempotentIfServerUrlStartsWithJenkinsUrl() {
+        final var mapper = new JenkinsUrlMapper("http://jenkins.example.org", "http://jenkins");
+        final var mappedOnce = mapper.apply("http://jenkins/job/a/");
+        assertThat(mappedOnce).isEqualTo("http://jenkins.example.org/job/a/");
+        assertThat(mapper.apply(mappedOnce)).isEqualTo(mappedOnce);
+    }
+
+    @Test
     void mapNullValue() {
         final var mappedUrl = jenkinsUrlMapper.apply(null);
         assertThat(mappedUrl).isNull();

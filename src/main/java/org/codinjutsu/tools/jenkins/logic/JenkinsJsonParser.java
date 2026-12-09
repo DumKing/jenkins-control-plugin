@@ -108,7 +108,7 @@ public class JenkinsJsonParser implements JenkinsParser {
         viewBuilder.isNested(false);
         final String unknownViewName = "Unknown";
         viewBuilder.name(viewObject.getStringOrDefault(createJsonKey(VIEW_NAME, unknownViewName)));
-        String url = viewObject.getString(createJsonKey(VIEW_URL));
+        String url = urlMapper.apply(viewObject.getString(createJsonKey(VIEW_URL)));
         viewBuilder.url(url);
 
         JsonArray subViewObjs = getArray(viewObject, VIEWS);
@@ -121,7 +121,7 @@ public class JenkinsJsonParser implements JenkinsParser {
             String currentName = subviewObj.getStringOrDefault(createJsonKey(VIEW_NAME, unknownViewName));
             nestedViewBuilder.name(currentName);
 
-            String subViewUrl = subviewObj.getString(createJsonKey(VIEW_URL));
+            String subViewUrl = urlMapper.apply(subviewObj.getString(createJsonKey(VIEW_URL)));
             nestedViewBuilder.url(subViewUrl);
 
             viewBuilder.subView(nestedViewBuilder.build());
@@ -168,7 +168,7 @@ public class JenkinsJsonParser implements JenkinsParser {
         } else {
             builder.status(buildStatusEnum);
         }
-        final String url = lastBuildObject.getString(createJsonKey(BUILD_URL));
+        final String url = urlMapper.apply(lastBuildObject.getString(createJsonKey(BUILD_URL)));
         builder.url(url);
         final Long timestampMillis = lastBuildObject.getLong(createJsonKey(BUILD_TIMESTAMP));
         final Date timestamp;
@@ -286,7 +286,7 @@ public class JenkinsJsonParser implements JenkinsParser {
         final JobType jobType = getJobType(jsonObject);
         final String displayName = getDisplayName(jsonObject);
         final String fullDisplayName = getFullDisplayName(jsonObject);
-        final String url = jsonObject.getString(createJsonKey(JOB_URL));
+        final String url = urlMapper.apply(jsonObject.getString(createJsonKey(JOB_URL)));
         final String color = getStringOrDefaultForNull(jsonObject, JOB_COLOR, null);
         final boolean buildable = getBoolean(jsonObject.getBoolean(createJsonKey(JOB_IS_BUILDABLE)));
         final boolean inQueue = getBoolean(jsonObject.getBoolean(createJsonKey(JOB_IS_IN_QUEUE)));

@@ -2,6 +2,7 @@ package org.codinjutsu.tools.jenkins.view.action;
 
 import com.intellij.execution.filters.TextConsoleBuilder;
 import com.intellij.execution.filters.TextConsoleBuilderFactory;
+import com.intellij.execution.process.AnsiEscapeDecoder;
 import com.intellij.execution.process.NopProcessHandler;
 import com.intellij.execution.process.ProcessHandler;
 import com.intellij.execution.process.ProcessOutputType;
@@ -23,6 +24,7 @@ import org.codinjutsu.tools.jenkins.logic.RequestManagerInterface;
 import org.codinjutsu.tools.jenkins.model.Build;
 import org.codinjutsu.tools.jenkins.model.BuildType;
 import org.codinjutsu.tools.jenkins.model.Job;
+import org.codinjutsu.tools.jenkins.util.ConsoleNoteFilter;
 import org.codinjutsu.tools.jenkins.util.GuiUtil;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -139,14 +141,30 @@ public class LogToolWindow {
 
     private class LogProcessHandler extends NopProcessHandler implements RequestManager.BuildLogConsoleStreamListener {
 
+        /**
+         * Like the Jenkins web page: hide console notes and style annotated lines.
+         */
+        private final ConsoleNoteFilter consoleNoteFilter = new ConsoleNoteFilter();
+        /**
+         * Renders ANSI colors (from console notes or e.g. the AnsiColor plugin) like the Jenkins web page.
+         */
+        private final AnsiEscapeDecoder ansiEscapeDecoder = new AnsiEscapeDecoder();
+
         @Override
         public void onData(String consoleContent) {
-            notifyTextAvailable(consoleContent, ProcessOutputType.STDOUT);
+            printColored(consoleNoteFilter.filter(consoleContent));
         }
 
         @Override
         public void finished() {
+            printColored(consoleNoteFilter.flush());
             notifyProcessDetached();
+        }
+
+        private void printColored(@NotNull String text) {
+            if (!text.isEmpty()) {
+                ansiEscapeDecoder.escapeText(text, ProcessOutputType.STDOUT, this::notifyTextAvailable);
+            }
         }
 
         @Override

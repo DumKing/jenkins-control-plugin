@@ -39,6 +39,7 @@ import org.codinjutsu.tools.jenkins.security.SecurityClient;
 import org.codinjutsu.tools.jenkins.security.SecurityClientFactory;
 import org.codinjutsu.tools.jenkins.view.parameter.NodeParameterRenderer;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import javax.swing.*;
@@ -65,6 +66,7 @@ public class RequestManager implements RequestManagerInterface, Disposable {
     private final UrlBuilder urlBuilder;
     private final RssParser rssParser = new RssParser();
     private @NotNull JenkinsParser jenkinsParser = new JenkinsJsonParser(UnaryOperator.identity());
+    private @NotNull UnaryOperator<String> urlMapper = UnaryOperator.identity();
     private SecurityClient securityClient;
     private @Deprecated JenkinsPlateform jenkinsPlateform = JenkinsPlateform.CLASSIC;
     private JenkinsServer jenkinsServer;
@@ -87,7 +89,7 @@ public class RequestManager implements RequestManagerInterface, Disposable {
     public Jenkins loadJenkinsWorkspace(JenkinsAppSettings configuration, JenkinsSettings jenkinsSettings) {
         if (handleNotYetLoggedInState()) return null;
         var url = urlBuilder.createJenkinsWorkspaceUrl(configuration);
-        var jenkinsWorkspaceData = securityClient.execute(url);
+        var jenkinsWorkspaceData = execute(url);
         final var serverUrl = configuration.getServerUrl();
         final var configuredJenkinsUrl = Optional.of(jenkinsSettings.getJenkinsUrl())
                 .filter(StringUtil::isNotEmpty)
@@ -116,15 +118,15 @@ public class RequestManager implements RequestManagerInterface, Disposable {
         if (handleNotYetLoggedInState()) return Collections.emptyMap();
         URL url = urlBuilder.createRssLatestUrl(configuration.getServerUrl());
 
-        String rssData = securityClient.execute(url);
+        String rssData = execute(url);
 
-        return rssParser.loadJenkinsRssLatestBuilds(rssData);
+        return rssParser.loadJenkinsRssLatestBuilds(rssData, urlMapper);
     }
 
     private List<Job> loadJenkinsView(String viewUrl) {
         if (handleNotYetLoggedInState()) return Collections.emptyList();
         URL url = urlBuilder.createViewUrl(jenkinsPlateform, viewUrl);
-        String jenkinsViewData = securityClient.execute(url);
+        String jenkinsViewData = execute(url);
         final List<Job> jobsFromView;
         if (jenkinsPlateform.equals(JenkinsPlateform.CLASSIC)) {
             jobsFromView = jenkinsParser.createJobs(jenkinsViewData);
@@ -203,7 +205,7 @@ public class RequestManager implements RequestManagerInterface, Disposable {
     private List<Job> loadNestedJobs(String currentJobUrl) {
         if (handleNotYetLoggedInState()) return Collections.emptyList();
         URL url = urlBuilder.createNestedJobUrl(currentJobUrl);
-        return jenkinsParser.createJobs(securityClient.execute(url));
+        return jenkinsParser.createJobs(execute(url));
     }
 
     private boolean handleNotYetLoggedInState() {
@@ -227,7 +229,7 @@ public class RequestManager implements RequestManagerInterface, Disposable {
     private Job loadJob(String jenkinsJobUrl) {
         if (handleNotYetLoggedInState()) return createEmptyJob(jenkinsJobUrl);
         URL url = urlBuilder.createJobUrl(jenkinsJobUrl);
-        String jenkinsJobData = securityClient.execute(url);
+        String jenkinsJobData = execute(url);
         return jenkinsParser.createJob(jenkinsJobData);
     }
 
@@ -240,7 +242,7 @@ public class RequestManager implements RequestManagerInterface, Disposable {
     private void stopBuild(String jenkinsBuildUrl) {
         if (handleNotYetLoggedInState()) return;
         URL url = urlBuilder.createStopBuildUrl(jenkinsBuildUrl);
-        securityClient.execute(url);
+        execute(url);
     }
 
     @VisibleForTesting
@@ -248,14 +250,14 @@ public class RequestManager implements RequestManagerInterface, Disposable {
     Build loadBuild(String jenkinsBuildUrl) {
         if (handleNotYetLoggedInState()) return Build.NULL;
         URL url = urlBuilder.createBuildUrl(jenkinsBuildUrl);
-        String jenkinsJobData = securityClient.execute(url);
+        String jenkinsJobData = execute(url);
         return jenkinsParser.createBuild(jenkinsJobData);
     }
 
     private List<Build> loadBuilds(String jenkinsBuildUrl, RangeToLoad rangeToLoad) {
         if (handleNotYetLoggedInState()) return Collections.emptyList();
         URL url = urlBuilder.createBuildsUrl(jenkinsBuildUrl, rangeToLoad);
-        String jenkinsJobData = securityClient.execute(url);
+        String jenkinsJobData = execute(url);
         return jenkinsParser.createBuilds(jenkinsJobData);
     }
 
@@ -282,7 +284,7 @@ public class RequestManager implements RequestManagerInterface, Disposable {
     private void runBuild(Job job, JenkinsAppSettings configuration, Collection<RequestData> requestData) {
         if (handleNotYetLoggedInState()) return;
         URL url = urlBuilder.createRunJobUrl(job.getUrl(), configuration);
-        final var response = securityClient.execute(url, requestData);
+        final var response = execute(url, requestData);
         if (response.getStatusCode() != HttpURLConnection.HTTP_CREATED) {
             throw new RunBuildError(Optional.ofNullable(response.getError()).orElse("Unknown"));
         }
@@ -299,12 +301,53 @@ public class RequestManager implements RequestManagerInterface, Disposable {
             securityClient = SecurityClientFactory.none(jenkinsSettings.getCrumbData(), connectionTimout);
         }
         final String serverUrl = jenkinsAppSettings.getServerUrl();
-        securityClient.connect(urlBuilder.createAuthenticationUrl(serverUrl));
-        setJenkinsServer(new JenkinsServer(new JenkinsClient(urlBuilder.createServerUrl(serverUrl), securityClient)));
+        final String serverData = securityClient.connect(urlBuilder.createAuthenticationUrl(serverUrl));
+        final var mapper = ApplicationManager.getApplication().getService(UrlMapperService.class)
+                .getMapper(jenkinsSettings, serverUrl, getJenkinsUrlFromServer(serverData));
+        this.urlMapper = mapper;
+        setJenkinsServer(new JenkinsServer(new JenkinsClient(urlBuilder.createServerUrl(serverUrl), securityClient, mapper)));
+        setJenkinsParser(new JenkinsJsonParser(mapper));
+    }
 
-        final var urlMapper = ApplicationManager.getApplication().getService(UrlMapperService.class)
-                .getMapper(jenkinsSettings, serverUrl);;
-        setJenkinsParser(new JenkinsJsonParser(urlMapper));
+    /**
+     * Executes a request after mapping URLs reported by Jenkins (e.g. internal URL behind a reverse proxy)
+     * to the server address. URLs may come from Jenkins responses parsed by jenkins-client, which are not mapped.
+     */
+    private String execute(@NotNull URL url) {
+        return securityClient.execute(mapUrl(url));
+    }
+
+    private @NotNull org.codinjutsu.tools.jenkins.security.Response execute(@NotNull URL url, @NotNull Collection<RequestData> requestData) {
+        return securityClient.execute(mapUrl(url), requestData);
+    }
+
+    @VisibleForTesting
+    @NotNull URL mapUrl(@NotNull URL url) {
+        final String mappedUrl = urlMapper.apply(url.toString());
+        if (url.toString().equals(mappedUrl)) {
+            return url;
+        }
+        try {
+            return new URL(mappedUrl);
+        } catch (java.net.MalformedURLException e) {
+            logger.warn("cannot map url " + url, e);
+            return url;
+        }
+    }
+
+    /**
+     * Jenkins behind a reverse proxy may report an internal URL; it is used to map URLs back to the server address.
+     */
+    private @Nullable String getJenkinsUrlFromServer(@Nullable String serverData) {
+        if (StringUtil.isEmpty(serverData)) {
+            return null;
+        }
+        try {
+            return new JenkinsJsonParser(UnaryOperator.identity()).getServerUrl(serverData);
+        } catch (RuntimeException e) {
+            logger.warn("cannot read Jenkins URL from server response", e);
+            return null;
+        }
     }
 
     @Override
@@ -384,7 +427,7 @@ public class RequestManager implements RequestManagerInterface, Disposable {
                 buildConsoleStreamListener.onData("No Build available\n");
                 buildConsoleStreamListener.finished();
             } else {
-                buildConsoleStreamListener.onData("Log for Build " + build.getUrl() + "console\n");
+                buildConsoleStreamListener.onData("Log for Build " + urlMapper.apply(build.getUrl()) + "console\n");
                 streamConsoleOutput(build.details(), buildConsoleStreamListener, pollingInSeconds, poolingTimeout);
             }
         } catch (IOException | InterruptedException e) {
@@ -495,7 +538,7 @@ public class RequestManager implements RequestManagerInterface, Disposable {
             return Collections.emptyList();
         }
         final URL url = urlBuilder.createComputerUrl(settings.getServerUrl());
-        return jenkinsParser.createComputers(securityClient.execute(url));
+        return jenkinsParser.createComputers(execute(url));
     }
 
     @NotNull
@@ -510,7 +553,7 @@ public class RequestManager implements RequestManagerInterface, Disposable {
     @NotNull
     private List<String> getFillValueItems(Job job, String parameterClassName, String parameterName) {
         final URL url = urlBuilder.createFillValueItemsUrl(job.getUrl(), parameterClassName, parameterName);
-        return jenkinsParser.getFillValueItems(securityClient.execute(url));
+        return jenkinsParser.getFillValueItems(execute(url));
     }
 
     @NotNull
@@ -554,6 +597,11 @@ public class RequestManager implements RequestManagerInterface, Disposable {
     @VisibleForTesting
     void setJenkinsServer(JenkinsServer jenkinsServer) {
         this.jenkinsServer = jenkinsServer;
+    }
+
+    @VisibleForTesting
+    void setUrlMapper(@NotNull UnaryOperator<String> urlMapper) {
+        this.urlMapper = urlMapper;
     }
 
     @VisibleForTesting

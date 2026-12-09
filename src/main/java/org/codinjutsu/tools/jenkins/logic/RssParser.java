@@ -33,6 +33,7 @@ import java.text.SimpleDateFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 public class RssParser {
 
@@ -48,7 +49,15 @@ public class RssParser {
 
     @NotNull
     public Map<String, Build> loadJenkinsRssLatestBuilds(String rssData) {
-        return createLatestBuildList(getFeeds(rssData));
+        return loadJenkinsRssLatestBuilds(rssData, UnaryOperator.identity());
+    }
+
+    /**
+     * @param urlMapper maps build URLs reported by Jenkins (e.g. internal URL behind a reverse proxy) to the server address
+     */
+    @NotNull
+    public Map<String, Build> loadJenkinsRssLatestBuilds(String rssData, @NotNull UnaryOperator<String> urlMapper) {
+        return createLatestBuildList(getFeeds(rssData), urlMapper);
     }
 
     @NotNull
@@ -71,7 +80,7 @@ public class RssParser {
     }
 
     @NotNull
-    private Map<String, Build> createLatestBuildList(@NotNull Element feeds) {
+    private Map<String, Build> createLatestBuildList(@NotNull Element feeds, @NotNull UnaryOperator<String> urlMapper) {
         final var buildMap = new LinkedHashMap<String, Build>();
 
         final var elements = feeds.getChildren(RSS_ENTRY, feeds.getNamespace());
@@ -80,7 +89,7 @@ public class RssParser {
                     .orElse(org.codinjutsu.tools.jenkins.util.StringUtil.EMPTY);
             final var publishedBuild = element.getChildText(RSS_PUBLISHED, feeds.getNamespace());
             final var buildUrlElement = element.getChild(RSS_LINK, feeds.getNamespace());
-            final var buildUrl = Optional.ofNullable(buildUrlElement.getAttributeValue(RSS_LINK_HREF));
+            final var buildUrl = Optional.ofNullable(buildUrlElement.getAttributeValue(RSS_LINK_HREF)).map(urlMapper);
             // maybe load build from jenkins with needed info
             final var jobName = RssUtil.extractBuildJob(title);
             final var number = buildUrl.map(RssUtil::extractBuildNumber).orElse(-1);

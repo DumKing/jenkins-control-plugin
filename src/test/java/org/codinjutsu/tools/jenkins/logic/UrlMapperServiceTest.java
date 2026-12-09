@@ -68,6 +68,43 @@ class UrlMapperServiceTest {
     }
 
     @Test
+    void getUrlWithoutJenkinsUrlUsesUrlReportedByServer() {
+        jenkinsSettings.setJenkinsUrl("");
+        final var mapper = urlMapperService.getMapper(jenkinsSettings, "https://jks.365001.xyz",
+                "https://abl-jks.aboluo.tech/");
+        assertThat(mapper.apply("https://abl-jks.aboluo.tech/job/java-test/"))
+                .isEqualTo("https://jks.365001.xyz/job/java-test/");
+    }
+
+    @Test
+    void getUrlWithJenkinsUrlSameAsServerUsesUrlReportedByServer() {
+        jenkinsSettings.setJenkinsUrl("https://jks.365001.xyz/");
+        final var mapper = urlMapperService.getMapper(jenkinsSettings, "https://jks.365001.xyz",
+                "https://abl-jks.aboluo.tech/");
+        assertThat(mapper.apply("https://abl-jks.aboluo.tech/job/java-test/"))
+                .isEqualTo("https://jks.365001.xyz/job/java-test/");
+    }
+
+    @Test
+    void getUrlPrefersConfiguredJenkinsUrlOverUrlReportedByServer() {
+        final var mapper = urlMapperService.getMapper(jenkinsSettings, SERVER_URL, "http://other:9090/");
+        assertThat(mapper.apply(SAMPLE_URL)).isEqualTo(EXPECTED_SAMPLE_URL);
+    }
+
+    @Test
+    void getUrlWithoutAnyJenkinsUrlIsIdentity() {
+        jenkinsSettings.setJenkinsUrl("");
+        final var mapper = urlMapperService.getMapper(jenkinsSettings, SERVER_URL, null);
+        assertThat(mapper).isEqualTo(UnaryOperator.identity());
+    }
+
+    @Test
+    void getUrlForSameUrlIgnoringTrailingSlash() {
+        final var mapper = urlMapperService.getMapper("http://myjenkins:8080", SERVER_URL);
+        assertThat(mapper).isEqualTo(UnaryOperator.identity());
+    }
+
+    @Test
     void getUrlForSameUrl() {
         jenkinsSettings.setJenkinsUrl(SERVER_URL);
         final var mapper = urlMapperService.getMapper(jenkinsSettings, SERVER_URL);
