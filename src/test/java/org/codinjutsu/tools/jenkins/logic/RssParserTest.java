@@ -20,6 +20,22 @@ public class RssParserTest {
     private final RssParser rssParser = new RssParser();
 
     @Test
+    public void loadJenkinsRssLatestBuildsMapsUrl() {
+        final String rssEntry = //
+                "<feed xmlns=\"http://www.w3.org/2005/Atom\">" +
+                        "    <entry>\n" +
+                        "        <title>java-test #42 (stable)</title>\n" +
+                        "        <link type=\"text/html\" href=\"https://abl-jks.aboluo.tech/job/java-test/42/\" rel=\"alternate\"/>\n" +
+                        "        <published>2020-05-12T20:07:51Z</published>\n" +
+                        "    </entry>" +
+                        "</feed>";
+        final Map<String, Build> builds = rssParser.loadJenkinsRssLatestBuilds(rssEntry,
+                new JenkinsUrlMapper("https://jks.365001.xyz", "https://abl-jks.aboluo.tech"));
+        assertThat(builds.values()).extracting(Build::getUrl)
+                .containsExactly("https://jks.365001.xyz/job/java-test/42/");
+    }
+
+    @Test
     public void loadJenkinsRssLatestBuildsSingleEntry() throws ParseException {
         final String rssEntry = //
                 "<feed xmlns=\"http://www.w3.org/2005/Atom\">" +

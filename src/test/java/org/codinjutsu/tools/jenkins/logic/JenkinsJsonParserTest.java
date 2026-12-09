@@ -67,6 +67,31 @@ public class JenkinsJsonParserTest {
     }
 
     @Test
+    public void mapUrlsBehindReverseProxy() {
+        final var parser = new JenkinsJsonParser(
+                new JenkinsUrlMapper("https://jks.365001.xyz", "https://abl-jks.aboluo.tech/"));
+        final String workspaceJson = "{\"jobs\":[{\"_class\":\"hudson.model.FreeStyleProject\",\"name\":\"java-test\","
+                + "\"url\":\"https://abl-jks.aboluo.tech/job/java-test/\",\"color\":\"blue\"}],"
+                + "\"primaryView\":{\"_class\":\"hudson.model.AllView\",\"name\":\"all\",\"url\":\"https://abl-jks.aboluo.tech/\"},"
+                + "\"url\":\"https://abl-jks.aboluo.tech/\","
+                + "\"views\":[{\"_class\":\"hudson.model.AllView\",\"name\":\"all\",\"url\":\"https://abl-jks.aboluo.tech/\"}]}";
+
+        final Jenkins jenkins = parser.createWorkspace(workspaceJson);
+        assertThat(jenkins.getServerUrl()).isEqualTo("https://jks.365001.xyz/");
+        assertThat(jenkins.getPrimaryView().getUrl()).isEqualTo("https://jks.365001.xyz/");
+        assertThat(jenkins.getViews()).extracting(View::getUrl).allMatch(url -> url.startsWith("https://jks.365001.xyz/"));
+
+        final List<Job> jobs = parser.createJobs(workspaceJson);
+        assertThat(jobs).extracting(Job::getUrl).containsExactly("https://jks.365001.xyz/job/java-test/");
+
+        final Job job = parser.createJob("{\"name\":\"java-test\",\"url\":\"https://abl-jks.aboluo.tech/job/java-test/\","
+                + "\"lastBuild\":{\"number\":3,\"result\":\"SUCCESS\",\"building\":false,"
+                + "\"url\":\"https://abl-jks.aboluo.tech/job/java-test/3/\",\"timestamp\":1}}");
+        assertThat(job.getUrl()).isEqualTo("https://jks.365001.xyz/job/java-test/");
+        assertThat(job.getLastBuild().getUrl()).isEqualTo("https://jks.365001.xyz/job/java-test/3/");
+    }
+
+    @Test
     public void loadJenkinsWorkSpaceWithNestedViews() throws Exception {
         Jenkins jenkins = jsonParser.createWorkspace(IOUtils.toString(getClass().getResourceAsStream("JsonRequestManager_loadWorkspaceWithNestedView.json")));
 
