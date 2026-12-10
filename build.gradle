@@ -302,6 +302,15 @@ tasks {
     }
 }
 
+// write the plugin version into a resource, so the plugin can show it without internal platform API
+processResources {
+    def pluginVersionForResource = readPropertyString('pluginVersion')
+    inputs.property('pluginVersion', pluginVersionForResource)
+    filesMatching('org/codinjutsu/tools/jenkins/plugin-version.properties') {
+        expand(pluginVersion: pluginVersionForResource)
+    }
+}
+
 copyPluginToSnapshots.dependsOn buildPlugin
 
 prepareSandbox {

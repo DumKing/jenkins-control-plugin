@@ -6,6 +6,12 @@ import java.lang.reflect.Method;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 测试兼容各版本的 isInUpdate 反射调用
+ *
+ * @author whj
+ * @date 2026/12/10
+ */
 class CreatePatchAndBuildActionTest {
 
     public interface ManagerWithUpdate {

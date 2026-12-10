@@ -11,6 +11,12 @@ import java.util.zip.GZIPOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 测试 Jenkins 日志注解的隐藏和按类型着色
+ *
+ * @author whj
+ * @date 2026/12/09
+ */
 class ConsoleNoteFilterTest {
 
     /**

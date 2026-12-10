@@ -8,6 +8,12 @@ import java.net.URI;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 测试 JenkinsClient 对 Jenkins 返回地址的映射
+ *
+ * @author whj
+ * @date 2026/12/09
+ */
 class JenkinsClientTest {
 
     private final JenkinsClient jenkinsClient = new JenkinsClient(URI.create("https://jks.365001.xyz/"),

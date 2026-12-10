@@ -19,6 +19,9 @@ import java.util.zip.GZIPInputStream;
  * hides the note and, depending on the note type, styles the annotated line (e.g. Maven warnings, pipeline steps).
  * This filter removes the note and translates known note types into ANSI escape codes, which are rendered by the
  * console. Notes may be split across log chunks, so the filter is stateful and must be used for one log only.
+ *
+ * @author whj
+ * @date 2026/12/09
  */
 public final class ConsoleNoteFilter {
 

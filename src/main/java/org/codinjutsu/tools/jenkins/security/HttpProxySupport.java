@@ -20,6 +20,9 @@ import java.util.function.BiFunction;
  * <p>
  * Replacement for the deprecated {@code IdeHttpClientHelpers.ApacheHttpClient4}: the proxy is selected by the IDE
  * proxy selector and credentials are taken from the known IDE proxy authentication.
+ *
+ * @author whj
+ * @date 2026/12/10
  */
 final class HttpProxySupport {
 
@@ -52,7 +55,20 @@ final class HttpProxySupport {
         final String password = StringUtil.notNullize(credentials.getPasswordAsString());
         // same as the IDE helper: NTLM ('DOMAIN\\user') and basic credentials for the proxy
         credentialsProvider.setCredentials(new AuthScope(host, port, AuthScope.ANY_REALM, "NTLM"),
-                new NTCredentials(login.replace('\\', '/') + ":" + password));
+                createNtCredentials(login, password));
         credentialsProvider.setCredentials(new AuthScope(host, port), new UsernamePasswordCredentials(login, password));
+    }
+
+    /**
+     * @param login {@code user}, {@code DOMAIN\\user} or {@code DOMAIN/user}
+     */
+    static @NotNull NTCredentials createNtCredentials(@NotNull String login, @NotNull String password) {
+        final String normalizedLogin = login.replace('\\', '/');
+        final int domainSeparator = normalizedLogin.indexOf('/');
+        if (domainSeparator < 0) {
+            return new NTCredentials(normalizedLogin, password, null, null);
+        }
+        return new NTCredentials(normalizedLogin.substring(domainSeparator + 1), password, null,
+                normalizedLogin.substring(0, domainSeparator));
     }
 }

@@ -13,6 +13,12 @@ import java.net.Proxy;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/**
+ * 测试 IDE HTTP 代理设置应用到 HttpClient 请求
+ *
+ * @author whj
+ * @date 2026/12/10
+ */
 class HttpProxySupportTest {
 
     private final RequestConfig.Builder requestConfig = RequestConfig.custom();
@@ -55,6 +61,21 @@ class HttpProxySupportTest {
         assertThat(ntlm).isInstanceOf(NTCredentials.class);
         assertThat(((NTCredentials) ntlm).getDomain()).isEqualTo("DOMAIN");
         assertThat(((NTCredentials) ntlm).getUserName()).isEqualTo("user");
+    }
+
+    @Test
+    void ntCredentialsWithoutDomain() {
+        final NTCredentials credentials = HttpProxySupport.createNtCredentials("user", "secret");
+        assertThat(credentials.getDomain()).isNull();
+        assertThat(credentials.getUserName()).isEqualTo("user");
+        assertThat(credentials.getPassword()).isEqualTo("secret");
+    }
+
+    @Test
+    void ntCredentialsWithSlashDomain() {
+        final NTCredentials credentials = HttpProxySupport.createNtCredentials("domain/user", "secret");
+        assertThat(credentials.getDomain()).isEqualTo("DOMAIN");
+        assertThat(credentials.getUserName()).isEqualTo("user");
     }
 
     private static Proxy httpProxy() {
