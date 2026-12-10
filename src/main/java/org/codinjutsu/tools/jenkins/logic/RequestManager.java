@@ -328,8 +328,8 @@ public class RequestManager implements RequestManagerInterface, Disposable {
             return url;
         }
         try {
-            return new URL(mappedUrl);
-        } catch (java.net.MalformedURLException e) {
+            return new java.net.URI(mappedUrl).toURL();
+        } catch (java.net.URISyntaxException | java.net.MalformedURLException | IllegalArgumentException e) {
             logger.warn("cannot map url " + url, e);
             return url;
         }

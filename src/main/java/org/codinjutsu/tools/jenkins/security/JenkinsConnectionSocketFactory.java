@@ -79,7 +79,7 @@ public final class JenkinsConnectionSocketFactory {
                 .build();
     }
 
-    private static @NotNull Proxy getProxy(String url) {
+    static @NotNull Proxy getProxy(String url) {
         return getProxy(toUri(url));
     }
 

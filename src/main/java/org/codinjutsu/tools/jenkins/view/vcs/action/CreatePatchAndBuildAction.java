@@ -24,15 +24,17 @@ import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vcs.VcsDataKeys;
 import com.intellij.openapi.vcs.changes.ChangeList;
 import com.intellij.openapi.vcs.changes.ChangeListManager;
-import com.intellij.openapi.vcs.changes.ChangeListManagerEx;
 import lombok.Value;
 import org.codinjutsu.tools.jenkins.view.BrowserPanel;
 import org.codinjutsu.tools.jenkins.view.action.ActionUtil;
 import org.codinjutsu.tools.jenkins.view.vcs.SelectJobDialog;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import javax.swing.*;
 import java.awt.*;
+import java.lang.reflect.Method;
 import java.util.*;
 
 /**
@@ -81,9 +83,8 @@ public class CreatePatchAndBuildAction extends AnAction {
 
         final Collection<ChangeList> selectedChangeLists = projectChangeList.getChangeLists();
         if (!selectedChangeLists.isEmpty()) {
-            ChangeListManagerEx changeListManager = (ChangeListManagerEx) ChangeListManager.getInstance(
-                    projectChangeList.getProject());
-            if (!changeListManager.isInUpdate()) {
+            final ChangeListManager changeListManager = ChangeListManager.getInstance(projectChangeList.getProject());
+            if (!isInUpdate(changeListManager)) {
                 for (ChangeList list : selectedChangeLists) {
                     if (!list.getChanges().isEmpty()) {
                         enabled = true;
@@ -94,6 +95,44 @@ public class CreatePatchAndBuildAction extends AnAction {
         }
         return enabled;
     }
+
+    /**
+     * {@code isInUpdate()} is declared on the experimental {@code ChangeListManagerEx} up to 2025.x and on
+     * {@link ChangeListManager} in newer versions. It is looked up reflectively to support both without
+     * using experimental API.
+     */
+    @VisibleForTesting
+    static boolean isInUpdate(@NotNull Object changeListManager) {
+        return isInUpdate(changeListManager, IS_IN_UPDATE);
+    }
+
+    @VisibleForTesting
+    static boolean isInUpdate(@NotNull Object changeListManager, @Nullable Method isInUpdate) {
+        if (isInUpdate == null || !isInUpdate.getDeclaringClass().isInstance(changeListManager)) {
+            return false;
+        }
+        try {
+            return Boolean.TRUE.equals(isInUpdate.invoke(changeListManager));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    @VisibleForTesting
+    static @Nullable Method findIsInUpdate(@NotNull ClassLoader classLoader, @NotNull String... owners) {
+        for (String owner : owners) {
+            try {
+                return Class.forName(owner, false, classLoader).getMethod("isInUpdate");
+            } catch (ReflectiveOperationException | LinkageError e) {
+                // try next owner
+            }
+        }
+        return null;
+    }
+
+    private static final String CHANGE_LIST_MANAGER_EX = "com.intellij.openapi.vcs.changes.ChangeListManagerEx";
+    private static final Method IS_IN_UPDATE = findIsInUpdate(ChangeListManager.class.getClassLoader(),
+            ChangeListManager.class.getName(), CHANGE_LIST_MANAGER_EX);
 
     @NotNull
     private Collection<ChangeList> getSelectedChangeLists(DataContext dataContext) {

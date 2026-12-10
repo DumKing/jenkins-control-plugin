@@ -20,7 +20,6 @@ import com.intellij.notification.NotificationType;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.util.text.StringUtil;
-import com.intellij.util.net.IdeHttpClientHelpers;
 import com.intellij.util.net.ssl.CertificateManager;
 import org.apache.http.Header;
 import org.apache.http.HttpHost;
@@ -107,8 +106,8 @@ class DefaultSecurityClient implements SecurityClient {
                         .getService(JenkinsConnectionSocketFactory.class)
                         .prepareContext(url, sslContext, getHttpClientContext(), dnsResolver);
                 if (!useSocks) {
-                    IdeHttpClientHelpers.ApacheHttpClient4.setProxyForUrlIfEnabled(configForUrl, url);
-                    IdeHttpClientHelpers.ApacheHttpClient4.setProxyCredentialsForUrlIfEnabled(credentialsProvider, url);
+                    HttpProxySupport.applyIdeProxy(configForUrl, credentialsProvider,
+                            JenkinsConnectionSocketFactory.getProxy(url));
                 }
                 return configForUrl.build();
             };

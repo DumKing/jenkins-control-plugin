@@ -18,7 +18,6 @@ package org.codinjutsu.tools.jenkins.view;
 
 import com.intellij.icons.AllIcons;
 import com.intellij.ide.actions.CopyAction;
-import com.intellij.lang.LangBundle;
 import com.intellij.notification.NotificationType;
 import com.intellij.openapi.actionSystem.ActionManager;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
@@ -363,7 +362,7 @@ public final class BrowserPanel extends SimpleToolWindowPanel implements Persist
         DefaultActionGroup popupGroup = new DefaultActionGroup("JenkinsPopupAction", true);
 
         final CopyAction copyAction = new CopyAction();
-        copyAction.getTemplatePresentation().setText(LangBundle.message("popup.title.copy"));
+        copyAction.getTemplatePresentation().setText(JenkinsControlBundle.message("popup.title.copy"));
         copyAction.getTemplatePresentation().setIcon(AllIcons.Actions.Copy);
         popupGroup.add(copyAction);
         popupGroup.addSeparator();

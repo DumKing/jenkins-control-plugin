@@ -13,7 +13,7 @@ public class JenkinsControlBundle extends DynamicBundle {
     @NonNls public static final String BUNDLE = "messages.JenkinsControl";
     public static final JenkinsControlBundle INSTANCE = new JenkinsControlBundle();
 
-    private JenkinsControlBundle() { super(BUNDLE); }
+    private JenkinsControlBundle() { super(JenkinsControlBundle.class, BUNDLE); }
 
     @NotNull
     public static @Nls String message(@NotNull @PropertyKey(resourceBundle = BUNDLE) String key, Object @NotNull ... params) {
